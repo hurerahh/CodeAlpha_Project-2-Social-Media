@@ -4,6 +4,10 @@ const dotenv = require("dotenv");
 
 const connectDB = require("./config/db");
 
+const authRoutes = require("./routes/authRoutes");
+
+const userRoutes = require("./routes/userRoutes");
+
 // Load environment variables
 dotenv.config();
 
@@ -13,6 +17,10 @@ const app = express();
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+// Authentication Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
 // Test API
 app.get("/", (req, res) => {
