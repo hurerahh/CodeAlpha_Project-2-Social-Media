@@ -56,6 +56,32 @@ userSchema.set("toJSON", {
   },
 });
 
+// Virtual fields for followers and following
+userSchema.virtual("followers", {
+  ref: "Follow",
+  localField: "_id",
+  foreignField: "following",
+});
+
+userSchema.virtual("following", {
+  ref: "Follow",
+  localField: "_id",
+  foreignField: "follower",
+});
+
+// Virtual fields for followers and following
+userSchema.virtual("followers", {
+  ref: "Follow",
+  localField: "_id",
+  foreignField: "following",
+});
+
+userSchema.virtual("following", {
+  ref: "Follow",
+  localField: "_id",
+  foreignField: "follower",
+});
+
 const User = mongoose.model("User", userSchema);
 
 module.exports = User;

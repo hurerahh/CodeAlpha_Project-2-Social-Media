@@ -8,6 +8,12 @@ const authRoutes = require("./routes/authRoutes");
 
 const userRoutes = require("./routes/userRoutes");
 
+const postRoutes = require("./routes/postRoutes");
+
+const commentRoutes = require("./routes/commentRoutes");
+
+const followRoutes = require("./routes/followRoutes");
+
 // Load environment variables
 dotenv.config();
 
@@ -21,6 +27,9 @@ app.use(express.json());
 // Authentication Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/posts", postRoutes);
+app.use("/api/comments", commentRoutes);
+app.use("/api/users", followRoutes);
 
 // Test API
 app.get("/", (req, res) => {
