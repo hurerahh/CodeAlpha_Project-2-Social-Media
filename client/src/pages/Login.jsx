@@ -1,90 +1,94 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { MessageCircle, Mail, Lock } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import toast from "react-hot-toast";
 
 function Login() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    try {
+      setLoading(true);
+
+      await login(email, password);
+
+      toast.success("Login successful!");
+      navigate("/");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Login failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center">
+    <div className="flex min-h-[80vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+        <h1 className="text-center text-3xl font-bold text-gray-900">
+          Welcome Back!
+        </h1>
 
-        <div className="mb-7 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white">
-            <MessageCircle size={28} />
-          </div>
+        <p className="mt-2 text-center text-sm text-gray-500">
+          Login to your SocialConnect account
+        </p>
 
-          <h1 className="mt-5 text-2xl font-bold text-gray-900">
-            Welcome Back!
-          </h1>
-
-          <p className="mt-2 text-sm text-gray-500">
-            Login to continue to SocialConnect
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-
+        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
               Email Address
             </label>
-
-            <div className="flex items-center gap-3 rounded-xl border border-gray-300 px-4 focus-within:border-blue-500">
-              <Mail size={19} className="text-gray-400" />
-
-              <input
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full py-3 text-sm outline-none"
-              />
-            </div>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email"
+              required
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+            />
           </div>
 
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
               Password
             </label>
-
-            <div className="flex items-center gap-3 rounded-xl border border-gray-300 px-4 focus-within:border-blue-500">
-              <Lock size={19} className="text-gray-400" />
-
-              <input
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full py-3 text-sm outline-none"
-              />
-            </div>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              required
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+            />
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+            disabled={loading}
+            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Login
+            {loading ? "Logging in..." : "Login"}
           </button>
-
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Don't have an account?{" "}
-          <Link to="/register" className="font-semibold text-blue-600 hover:underline">
-            Create Account
+          <Link
+            to="/register"
+            className="font-semibold text-blue-600 hover:underline"
+          >
+            Register
           </Link>
         </p>
-
       </div>
     </div>
   );

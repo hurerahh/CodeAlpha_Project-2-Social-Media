@@ -1,41 +1,72 @@
 
+import { useEffect, useState } from "react";
 import { ImagePlus, Smile } from "lucide-react";
 import PostCard from "../components/posts/PostCard";
-
-const samplePosts = [
-  {
-    id: 1,
-    author: "Alex Johnson",
-    username: "alexjohnson",
-    time: "2 hours ago",
-    content:
-      "Just completed my new web development project! Learning React has been an amazing journey. 🚀",
-    likes: 24,
-    comments: 8,
-  },
-  {
-    id: 2,
-    author: "Sarah Williams",
-    username: "sarahwilliams",
-    time: "5 hours ago",
-    content:
-      "A beautiful day to learn something new and improve my design skills. Never stop growing! ✨",
-    likes: 42,
-    comments: 12,
-  },
-  {
-    id: 3,
-    author: "Michael Brown",
-    username: "michaelbrown",
-    time: "Yesterday",
-    content:
-      "Consistency is the key to success. Small progress every day leads to big results. 💯",
-    likes: 17,
-    comments: 4,
-  },
-];
+import api from "../services/api";
+import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthContext";
 
 function Home() {
+  const { user, isAuthenticated } = useAuth();
+
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [content, setContent] = useState("");
+  const [image, setImage] = useState("");
+  const [posting, setPosting] = useState(false);
+
+  const fetchPosts = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await api.get("/posts");
+
+      setPosts(response.data.posts || []);
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to load posts."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+  const handleCreatePost = async (e) => {
+    e.preventDefault();
+
+    if (!content.trim() && !image.trim()) {
+      toast.error("Please write something or add an image.");
+      return;
+    }
+
+    try {
+      setPosting(true);
+
+      await api.post("/posts", {
+        content,
+        image: image.trim(),
+      });
+
+      setContent("");
+      setImage("");
+
+      await fetchPosts();
+
+      toast.success("Post published successfully!");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Unable to publish post."
+      );
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
   return (
     <div className="mx-auto max-w-3xl">
 
@@ -50,55 +81,66 @@ function Home() {
         </p>
       </div>
 
+
       {/* Create Post Card */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-600">
-            G
+            {user?.fullName?.charAt(0).toUpperCase() || "G"}
           </div>
 
           <div>
             <p className="font-semibold text-gray-900">
-              Guest User
+              {user?.fullName || "Guest User"}
             </p>
-
             <p className="text-xs text-gray-500">
               Share something with everyone
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          className="mt-5 w-full rounded-xl bg-gray-50 px-4 py-4 text-left text-gray-400 transition hover:bg-gray-100"
-        >
-          What's on your mind?
-        </button>
+        {isAuthenticated ? (
+          <form onSubmit={handleCreatePost}>
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What's on your mind?"
+              rows="3"
+              className="mt-5 w-full resize-none rounded-xl bg-gray-50 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+            />
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+            <input
+              type="text"
+              value={image}
+              onChange={(e) => setImage(e.target.value)}
+              placeholder="Optional: Paste image URL"
+              className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+            />
 
-          <div className="flex gap-5 text-sm text-gray-500">
-            <span className="flex items-center gap-2">
-              <ImagePlus size={19} className="text-green-500" />
-              Photo
-            </span>
+            <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
+              <span className="flex items-center gap-2 text-sm text-gray-500">
+                <ImagePlus size={19} className="text-green-500" />
+                Add image URL
+              </span>
 
-            <span className="flex items-center gap-2">
-              <Smile size={19} className="text-yellow-500" />
-              Feeling
-            </span>
-          </div>
-
+              <button
+                type="submit"
+                disabled={posting}
+                className="rounded-full bg-blue-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {posting ? "Publishing..." : "Post"}
+              </button>
+            </div>
+          </form>
+        ) : (
           <button
             type="button"
-            disabled
-            className="rounded-full bg-blue-600 px-6 py-2 text-sm font-semibold text-white opacity-60"
+            onClick={() => toast.error("Please login to create a post.")}
+            className="mt-5 w-full rounded-xl bg-gray-50 px-4 py-4 text-left text-gray-400 hover:bg-gray-100"
           >
-            Post
+            Login to share something...
           </button>
-
-        </div>
+        )}
       </div>
 
       {/* Feed */}
@@ -108,8 +150,53 @@ function Home() {
           Recent Posts
         </h2>
 
-        {samplePosts.map((post) => (
-          <PostCard key={post.id} post={post} />
+        {loading && (
+          <div className="flex justify-center py-10">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-center">
+            <p className="text-sm text-red-600">{error}</p>
+
+            <button
+              type="button"
+              onClick={fetchPosts}
+              className="mt-3 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && posts.length === 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+            <p className="font-semibold text-gray-700">
+              No posts yet!
+            </p>
+
+            <p className="mt-2 text-sm text-gray-500">
+              Be the first to share something with the community.
+            </p>
+          </div>
+        )}
+
+        {!loading && !error && posts.map((post) => (
+          <PostCard
+            key={post._id}
+            post={{
+              id: post._id,
+              author: post.author?.fullName || "Unknown User",
+              username: post.author?.username || "user",
+              time: new Date(post.createdAt).toLocaleString(),
+              content: post.content,
+              image: post.image,
+              likes: post.likes?.length || 0,
+              comments: 0,
+              commentList: [],
+            }}
+          />
         ))}
 
       </div>
