@@ -8,18 +8,26 @@ import {
   Pencil,
   X,
   Save,
+  UserPlus,
+  UserCheck,
 } from "lucide-react";
 import api from "../services/api";
 import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthContext";
 
 function Profile() {
   const { id } = useParams();
+
+  const { user, isAuthenticated } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -33,6 +41,7 @@ function Profile() {
 
   const isMyProfile = !id || id === "me";
 
+  // Fetch Profile Data
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -52,6 +61,23 @@ function Profile() {
         setFollowersCount(response.data.followersCount || 0);
         setFollowingCount(response.data.followingCount || 0);
 
+        // Check Follow Status
+        if (isAuthenticated && user?._id !== userId) {
+          const followersResponse = await api.get(
+            `/users/${userId}/followers`
+          );
+
+          const followers = followersResponse.data.followers || [];
+
+          setIsFollowing(
+            followers.some(
+              (follower) => follower._id === user._id
+            )
+          );
+        } else {
+          setIsFollowing(false);
+        }
+
       } catch (error) {
         toast.error(
           error.response?.data?.message || "Unable to load profile."
@@ -62,8 +88,41 @@ function Profile() {
     };
 
     fetchProfile();
-  }, [id, isMyProfile]);
+  }, [id, isMyProfile, isAuthenticated, user?._id]);
 
+  // Follow / Unfollow User
+  const handleFollowToggle = async () => {
+    if (!isAuthenticated) {
+      toast.error("Please login to follow users.");
+      return;
+    }
+
+    if (followLoading) return;
+
+    try {
+      setFollowLoading(true);
+
+      const response = await api({
+        method: isFollowing ? "DELETE" : "POST",
+        url: `/users/${profile._id}/follow`,
+      });
+
+      setIsFollowing(response.data.isFollowing);
+      setFollowersCount(response.data.followersCount);
+
+      toast.success(response.data.message);
+
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to update follow status."
+      );
+    } finally {
+      setFollowLoading(false);
+    }
+  };
+
+  // Open Edit Profile Modal
   const openEditModal = () => {
     setFormData({
       fullName: profile.fullName || "",
@@ -75,6 +134,7 @@ function Profile() {
     setShowEditModal(true);
   };
 
+  // Handle Form Changes
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -82,6 +142,7 @@ function Profile() {
     });
   };
 
+  // Update Profile
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
 
@@ -104,6 +165,7 @@ function Profile() {
       setShowEditModal(false);
 
       toast.success("Profile updated successfully!");
+
     } catch (error) {
       toast.error(
         error.response?.data?.message || "Unable to update profile."
@@ -113,6 +175,7 @@ function Profile() {
     }
   };
 
+  // Loading
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -121,12 +184,14 @@ function Profile() {
     );
   }
 
+  // Profile Not Found
   if (!profile) {
     return (
       <div className="py-16 text-center">
         <h2 className="text-xl font-bold text-gray-900">
           Profile Not Found
         </h2>
+
         <p className="mt-2 text-sm text-gray-500">
           This user profile could not be found.
         </p>
@@ -145,6 +210,7 @@ function Profile() {
         <div className="px-6 pb-6">
 
           <div className="-mt-12 flex items-end justify-between">
+
             {profile.profilePicture ? (
               <img
                 src={profile.profilePicture}
@@ -157,16 +223,40 @@ function Profile() {
               </div>
             )}
 
-            {isMyProfile && (
-              <button
-                type="button"
-                onClick={openEditModal}
-                className="flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              >
-                <Pencil size={16} />
-                Edit Profile
-              </button>
-            )}
+            <div className="-mt-12 flex items-end justify-between">
+              <div></div>
+
+              {isMyProfile ? (
+                <button
+                  onClick={() => setShowEditModal(true)}
+                  className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-100"
+                >
+                  <Pencil size={16} />
+                  Edit Profile
+                </button>
+              ) : (
+                <button
+                  onClick={handleFollowToggle}
+                  disabled={followLoading}
+                  className={`flex items-center gap-2 rounded-lg px-5 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${isFollowing
+                      ? "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                      : "bg-blue-600 text-white hover:bg-blue-700"
+                    }`}
+                >
+                  {isFollowing ? (
+                    <UserCheck size={18} />
+                  ) : (
+                    <UserPlus size={18} />
+                  )}
+
+                  {followLoading
+                    ? "Please wait..."
+                    : isFollowing
+                      ? "Following"
+                      : "Follow"}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="mt-4">
@@ -224,11 +314,15 @@ function Profile() {
 
         <div className="mb-5 flex items-center gap-2">
           <Grid3X3 size={20} className="text-blue-600" />
-          <h2 className="text-xl font-bold text-gray-900">Posts</h2>
+
+          <h2 className="text-xl font-bold text-gray-900">
+            Posts
+          </h2>
         </div>
 
         {posts.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white px-6 py-12 text-center">
+
             <Users size={32} className="mx-auto text-gray-400" />
 
             <h3 className="mt-4 font-semibold text-gray-900">
@@ -238,6 +332,7 @@ function Profile() {
             <p className="mt-2 text-sm text-gray-500">
               Posts shared by this user will appear here.
             </p>
+
           </div>
         ) : (
           <div className="space-y-5">
@@ -247,6 +342,7 @@ function Profile() {
                 key={post._id}
                 className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
               >
+
                 <div className="flex items-center gap-3">
 
                   {profile.profilePicture ? (
@@ -271,6 +367,7 @@ function Profile() {
                       {new Date(post.createdAt).toLocaleString()}
                     </p>
                   </div>
+
                 </div>
 
                 {post.content && (
@@ -290,11 +387,13 @@ function Profile() {
                 <div className="mt-4 border-t border-gray-100 pt-3 text-sm text-gray-500">
                   {post.likes?.length || 0} likes
                 </div>
+
               </article>
             ))}
 
           </div>
         )}
+
       </div>
 
       {/* Edit Profile Modal */}
@@ -304,6 +403,7 @@ function Profile() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
 
             <div className="mb-6 flex items-center justify-between">
+
               <h2 className="text-xl font-bold text-gray-900">
                 Edit Profile
               </h2>
@@ -316,6 +416,7 @@ function Profile() {
               >
                 <X size={20} />
               </button>
+
             </div>
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
@@ -406,6 +507,7 @@ function Profile() {
               </div>
 
             </form>
+
           </div>
         </div>
       )}
