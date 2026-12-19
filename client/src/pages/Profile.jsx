@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   CalendarDays,
   Grid3X3,
@@ -10,6 +10,7 @@ import {
   Save,
   UserPlus,
   UserCheck,
+  UserRound,
 } from "lucide-react";
 import api from "../services/api";
 import toast from "react-hot-toast";
@@ -17,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 
 function Profile() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const { user, isAuthenticated } = useAuth();
 
@@ -31,6 +33,11 @@ function Profile() {
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Followers / Following List States
+  const [selectedList, setSelectedList] = useState(null);
+  const [listUsers, setListUsers] = useState([]);
+  const [listLoading, setListLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -77,8 +84,9 @@ function Profile() {
         } else {
           setIsFollowing(false);
         }
-
       } catch (error) {
+        setProfile(null);
+
         toast.error(
           error.response?.data?.message || "Unable to load profile."
         );
@@ -111,14 +119,37 @@ function Profile() {
       setFollowersCount(response.data.followersCount);
 
       toast.success(response.data.message);
-
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
-        "Unable to update follow status."
+          "Unable to update follow status."
       );
     } finally {
       setFollowLoading(false);
+    }
+  };
+
+  // Fetch Followers or Following
+  const openUserList = async (type) => {
+    try {
+      setSelectedList(type);
+      setListUsers([]);
+      setListLoading(true);
+
+      const response = await api.get(
+        `/users/${profile._id}/${type}`
+      );
+
+      setListUsers(response.data[type] || []);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          "Unable to load users."
+      );
+
+      setSelectedList(null);
+    } finally {
+      setListLoading(false);
     }
   };
 
@@ -165,10 +196,10 @@ function Profile() {
       setShowEditModal(false);
 
       toast.success("Profile updated successfully!");
-
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Unable to update profile."
+        error.response?.data?.message ||
+          "Unable to update profile."
       );
     } finally {
       setSaving(false);
@@ -201,16 +232,12 @@ function Profile() {
 
   return (
     <div className="mx-auto max-w-4xl">
-
       {/* Profile Header */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-
         <div className="h-40 bg-gradient-to-r from-blue-500 to-indigo-600 sm:h-52" />
 
         <div className="px-6 pb-6">
-
           <div className="-mt-12 flex items-end justify-between">
-
             {profile.profilePicture ? (
               <img
                 src={profile.profilePicture}
@@ -223,12 +250,10 @@ function Profile() {
               </div>
             )}
 
-            <div className="-mt-12 flex items-end justify-between">
-              <div></div>
-
+            <div>
               {isMyProfile ? (
                 <button
-                  onClick={() => setShowEditModal(true)}
+                  onClick={openEditModal}
                   className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-100"
                 >
                   <Pencil size={16} />
@@ -238,10 +263,11 @@ function Profile() {
                 <button
                   onClick={handleFollowToggle}
                   disabled={followLoading}
-                  className={`flex items-center gap-2 rounded-lg px-5 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${isFollowing
+                  className={`flex items-center gap-2 rounded-lg px-5 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isFollowing
                       ? "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
                       : "bg-blue-600 text-white hover:bg-blue-700"
-                    }`}
+                  }`}
                 >
                   {isFollowing ? (
                     <UserCheck size={18} />
@@ -252,15 +278,14 @@ function Profile() {
                   {followLoading
                     ? "Please wait..."
                     : isFollowing
-                      ? "Following"
-                      : "Follow"}
+                    ? "Following"
+                    : "Follow"}
                 </button>
               )}
             </div>
           </div>
 
           <div className="mt-4">
-
             <h1 className="text-2xl font-bold text-gray-900">
               {profile.fullName}
             </h1>
@@ -277,12 +302,10 @@ function Profile() {
               <CalendarDays size={17} />
               Joined {new Date(profile.createdAt).toLocaleDateString()}
             </div>
-
           </div>
 
           {/* Statistics */}
           <div className="mt-6 flex gap-8 border-t border-gray-100 pt-5">
-
             <div>
               <p className="text-xl font-bold text-gray-900">
                 {posts.length}
@@ -290,28 +313,37 @@ function Profile() {
               <p className="text-sm text-gray-500">Posts</p>
             </div>
 
-            <div>
+            <button
+              type="button"
+              onClick={() => openUserList("followers")}
+              className="text-left transition hover:text-blue-600"
+            >
               <p className="text-xl font-bold text-gray-900">
                 {followersCount}
               </p>
-              <p className="text-sm text-gray-500">Followers</p>
-            </div>
+              <p className="text-sm text-gray-500 hover:text-blue-600">
+                Followers
+              </p>
+            </button>
 
-            <div>
+            <button
+              type="button"
+              onClick={() => openUserList("following")}
+              className="text-left transition hover:text-blue-600"
+            >
               <p className="text-xl font-bold text-gray-900">
                 {followingCount}
               </p>
-              <p className="text-sm text-gray-500">Following</p>
-            </div>
-
+              <p className="text-sm text-gray-500 hover:text-blue-600">
+                Following
+              </p>
+            </button>
           </div>
-
         </div>
       </div>
 
       {/* Posts Section */}
       <div className="mt-8">
-
         <div className="mb-5 flex items-center gap-2">
           <Grid3X3 size={20} className="text-blue-600" />
 
@@ -322,7 +354,6 @@ function Profile() {
 
         {posts.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white px-6 py-12 text-center">
-
             <Users size={32} className="mx-auto text-gray-400" />
 
             <h3 className="mt-4 font-semibold text-gray-900">
@@ -332,19 +363,15 @@ function Profile() {
             <p className="mt-2 text-sm text-gray-500">
               Posts shared by this user will appear here.
             </p>
-
           </div>
         ) : (
           <div className="space-y-5">
-
             {posts.map((post) => (
               <article
                 key={post._id}
                 className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
               >
-
                 <div className="flex items-center gap-3">
-
                   {profile.profilePicture ? (
                     <img
                       src={profile.profilePicture}
@@ -367,7 +394,6 @@ function Profile() {
                       {new Date(post.createdAt).toLocaleString()}
                     </p>
                   </div>
-
                 </div>
 
                 {post.content && (
@@ -387,23 +413,98 @@ function Profile() {
                 <div className="mt-4 border-t border-gray-100 pt-3 text-sm text-gray-500">
                   {post.likes?.length || 0} likes
                 </div>
-
               </article>
             ))}
-
           </div>
         )}
-
       </div>
+
+      {/* Followers / Following Modal */}
+      {selectedList && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
+          <div className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-100 p-5">
+              <h2 className="text-xl font-bold text-gray-900">
+                {selectedList === "followers"
+                  ? "Followers"
+                  : "Following"}
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setSelectedList(null)}
+                className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100"
+                aria-label="Close list"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-4">
+              {listLoading ? (
+                <div className="flex justify-center py-10">
+                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+                </div>
+              ) : listUsers.length === 0 ? (
+                <div className="py-10 text-center">
+                  <Users
+                    size={32}
+                    className="mx-auto text-gray-400"
+                  />
+
+                  <p className="mt-3 text-sm text-gray-500">
+                    {selectedList === "followers"
+                      ? "No followers yet."
+                      : "Not following anyone yet."}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {listUsers.map((person) => (
+                    <button
+                      key={person._id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedList(null);
+                        navigate(`/profile/${person._id}`);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition hover:bg-gray-50"
+                    >
+                      {person.profilePicture ? (
+                        <img
+                          src={person.profilePicture}
+                          alt={person.fullName}
+                          className="h-11 w-11 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                          <UserRound size={22} />
+                        </div>
+                      )}
+
+                      <div>
+                        <p className="font-semibold text-gray-900">
+                          {person.fullName}
+                        </p>
+
+                        <p className="text-sm text-gray-500">
+                          @{person.username}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Profile Modal */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-
             <div className="mb-6 flex items-center justify-between">
-
               <h2 className="text-xl font-bold text-gray-900">
                 Edit Profile
               </h2>
@@ -416,11 +517,9 @@ function Profile() {
               >
                 <X size={20} />
               </button>
-
             </div>
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
-
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Full Name
@@ -485,7 +584,6 @@ function Profile() {
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
-
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
@@ -503,15 +601,11 @@ function Profile() {
                   <Save size={16} />
                   {saving ? "Saving..." : "Save Changes"}
                 </button>
-
               </div>
-
             </form>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }
