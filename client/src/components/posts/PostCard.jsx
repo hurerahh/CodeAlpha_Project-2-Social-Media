@@ -1,123 +1,162 @@
+
 import CommentSection from "./CommentSection";
 import { useState } from "react";
 import {
-    Heart,
-    MessageCircle,
-    Share2,
-    MoreHorizontal,
+  Heart,
+  MessageCircle,
+  Share2,
+  MoreHorizontal,
 } from "lucide-react";
+import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
+import toast from "react-hot-toast";
 
 function PostCard({ post }) {
-    const [liked, setLiked] = useState(false);
+  const { user, isAuthenticated } = useAuth();
 
-    const [likesCount, setLikesCount] = useState(post.likes || 0);
+  const [liked, setLiked] = useState(
+    Array.isArray(post.likes) &&
+    post.likes.some((like) => like._id === user?._id)
+  );
 
-    const [showComments, setShowComments] = useState(false);
+  const [likesCount, setLikesCount] = useState(
+    Array.isArray(post.likes)
+      ? post.likes.length
+      : post.likes || 0
+  );
 
-    const handleLike = () => {
-        setLiked((previous) => {
-            setLikesCount((count) => count + (previous ? -1 : 1));
-            return !previous;
-        });
-    };
+  const [commentsCount, setCommentsCount] = useState(
+    post.comments || 0
+  );
 
-    return (
-        <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+  const [liking, setLiking] = useState(false);
+  const [showComments, setShowComments] = useState(false);
 
-            {/* Post Header */}
-            <div className="flex items-center justify-between">
+  const handleLike = async () => {
+    if (!isAuthenticated) {
+      toast.error("Please login to like posts.");
+      return;
+    }
 
-                <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
-                        {post.author.charAt(0)}
-                    </div>
+    if (liking) return;
 
-                    <div>
-                        <h3 className="font-semibold text-gray-900">
-                            {post.author}
-                        </h3>
+    try {
+      setLiking(true);
 
-                        <p className="text-xs text-gray-500">
-                            @{post.username} · {post.time}
-                        </p>
-                    </div>
-                </div>
+      const response = await api({
+        method: liked ? "DELETE" : "POST",
+        url: `/posts/${post.id}/like`,
+      });
 
-                <button
-                    type="button"
-                    className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
-                    aria-label="More post options"
-                >
-                    <MoreHorizontal size={22} />
-                </button>
+      setLiked(response.data.isLiked);
+      setLikesCount(response.data.likesCount);
 
-            </div>
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Unable to update like."
+      );
+    } finally {
+      setLiking(false);
+    }
+  };
 
-            {/* Post Content */}
-            <div className="mt-4">
-                <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
-                    {post.content}
-                </p>
+  return (
+    <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
 
-                {post.image && (
-                    <img
-                        src={post.image}
-                        alt="Post"
-                        className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
-                    />
-                )}
-            </div>
+      {/* Post Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
+            {post.author.charAt(0)}
+          </div>
 
-            {/* Post Statistics */}
-            <div className="mt-4 flex items-center justify-between border-b border-gray-100 pb-3 text-sm text-gray-500">
-                <span>{likesCount} likes</span>
-                <span>{post.comments || 0} comments</span>
-            </div>
+          <div>
+            <h3 className="font-semibold text-gray-900">
+              {post.author}
+            </h3>
 
-            {/* Post Actions */}
-            <div className="mt-3 flex items-center justify-around gap-2">
+            <p className="text-xs text-gray-500">
+              @{post.username} · {post.time}
+            </p>
+          </div>
+        </div>
 
-                <button
-                    type="button"
-                    onClick={handleLike}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition hover:bg-gray-100 ${liked ? "text-red-500" : "text-gray-600"
-                        }`}
-                >
-                    <Heart
-                        size={19}
-                        fill={liked ? "currentColor" : "none"}
-                    />
-                    Like
-                </button>
+        <button
+          type="button"
+          className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+          aria-label="More post options"
+        >
+          <MoreHorizontal size={22} />
+        </button>
+      </div>
 
-                <button
-                    type="button"
-                    onClick={() => setShowComments((previous) => !previous)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
-                >
-                    <MessageCircle size={19} />
-                    Comment
-                </button>
+      {/* Post Content */}
+      <div className="mt-4">
+        <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
+          {post.content}
+        </p>
 
-                <button
-                    type="button"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
-                >
-                    <Share2 size={19} />
-                    Share
-                </button>
+        {post.image && (
+          <img
+            src={post.image}
+            alt="Post"
+            className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
+          />
+        )}
+      </div>
 
-            </div>
+      {/* Post Statistics */}
+      <div className="mt-4 flex items-center justify-between border-b border-gray-100 pb-3 text-sm text-gray-500">
+        <span>{likesCount} likes</span>
+        <span>{commentsCount} comments</span>
+      </div>
 
-            {showComments && (
-                <CommentSection
-                    postId={post.id}
-                    comments={post.commentList || []}
-                />
-            )}
+      {/* Post Actions */}
+      <div className="mt-3 flex items-center justify-around gap-2">
 
-        </article>
-    );
+        <button
+          type="button"
+          onClick={handleLike}
+          disabled={liking}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition hover:bg-gray-100 disabled:opacity-50 ${
+            liked ? "text-red-500" : "text-gray-600"
+          }`}
+        >
+          <Heart
+            size={19}
+            fill={liked ? "currentColor" : "none"}
+          />
+          {liked ? "Liked" : "Like"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowComments((previous) => !previous)}
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+        >
+          <MessageCircle size={19} />
+          Comment
+        </button>
+
+        <button
+          type="button"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+        >
+          <Share2 size={19} />
+          Share
+        </button>
+
+      </div>
+
+      {showComments && (
+        <CommentSection
+          postId={post.id}
+          onCountChange={setCommentsCount}
+        />
+      )}
+
+    </article>
+  );
 }
 
 export default PostCard;

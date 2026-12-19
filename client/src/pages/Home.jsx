@@ -192,7 +192,7 @@ function Home() {
               time: new Date(post.createdAt).toLocaleString(),
               content: post.content,
               image: post.image,
-              likes: post.likes?.length || 0,
+              likes: post.likes || [],
               comments: 0,
               commentList: [],
             }}
