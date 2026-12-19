@@ -1,21 +1,20 @@
+
+const dotenv = require("dotenv");
+
+// Load environment variables first
+dotenv.config();
+
 const express = require("express");
 const cors = require("cors");
-const dotenv = require("dotenv");
 
 const connectDB = require("./config/db");
 
 const authRoutes = require("./routes/authRoutes");
-
 const userRoutes = require("./routes/userRoutes");
-
 const postRoutes = require("./routes/postRoutes");
-
 const commentRoutes = require("./routes/commentRoutes");
-
 const followRoutes = require("./routes/followRoutes");
-
-// Load environment variables
-dotenv.config();
+const uploadRoutes = require("./routes/uploadRoutes");
 
 // Initialize Express
 const app = express();
@@ -24,12 +23,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Authentication Routes
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/users", followRoutes);
+app.use("/api/upload", uploadRoutes);
 
 // Test API
 app.get("/", (req, res) => {
