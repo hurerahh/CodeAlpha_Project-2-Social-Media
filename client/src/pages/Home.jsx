@@ -64,6 +64,12 @@ function Home() {
     }
   };
 
+  const handleDeletePost = (postId) => {
+    setPosts((previousPosts) =>
+      previousPosts.filter((post) => post._id !== postId)
+    );
+  };
+
   useEffect(() => {
     fetchPosts();
   }, []);
@@ -185,6 +191,7 @@ function Home() {
         {!loading && !error && posts.map((post) => (
           <PostCard
             key={post._id}
+            onDelete={handleDeletePost}
             post={{
               id: post._id,
               authorId: post.author?._id,
@@ -200,7 +207,6 @@ function Home() {
           />
         ))}
       </div>
-
     </div>
   );
 }
