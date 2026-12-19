@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { ImagePlus, Smile } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import PostCard from "../components/posts/PostCard";
 import api from "../services/api";
 import toast from "react-hot-toast";
@@ -32,6 +32,7 @@ function Home() {
       setLoading(false);
     }
   };
+
   const handleCreatePost = async (e) => {
     e.preventDefault();
 
@@ -81,7 +82,6 @@ function Home() {
         </p>
       </div>
 
-
       {/* Create Post Card */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
@@ -93,6 +93,7 @@ function Home() {
             <p className="font-semibold text-gray-900">
               {user?.fullName || "Guest User"}
             </p>
+
             <p className="text-xs text-gray-500">
               Share something with everyone
             </p>
@@ -145,7 +146,6 @@ function Home() {
 
       {/* Feed */}
       <div className="mt-8 space-y-5">
-
         <h2 className="text-xl font-bold text-gray-900">
           Recent Posts
         </h2>
@@ -187,6 +187,7 @@ function Home() {
             key={post._id}
             post={{
               id: post._id,
+              authorId: post.author?._id,
               author: post.author?.fullName || "Unknown User",
               username: post.author?.username || "user",
               time: new Date(post.createdAt).toLocaleString(),
@@ -198,7 +199,6 @@ function Home() {
             }}
           />
         ))}
-
       </div>
 
     </div>

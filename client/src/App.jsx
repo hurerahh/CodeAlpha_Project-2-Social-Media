@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import People from "./pages/People";
 import Profile from "./pages/Profile";
+import PostDetails from "./pages/PostDetails";
 import NotFound from "./pages/NotFound";
 
 function App() {
@@ -23,6 +24,9 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/people" element={<People />} />
+
+          {/* Post Details */}
+          <Route path="/post/:id" element={<PostDetails />} />
 
           {/* Public Profile */}
           <Route path="/profile/:id" element={<Profile />} />

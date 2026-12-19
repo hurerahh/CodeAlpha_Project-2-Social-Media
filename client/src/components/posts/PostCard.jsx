@@ -1,6 +1,7 @@
 
 import CommentSection from "./CommentSection";
 import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Heart,
   MessageCircle,
@@ -12,6 +13,7 @@ import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
 function PostCard({ post }) {
+  const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
 
   const [liked, setLiked] = useState(
@@ -50,13 +52,23 @@ function PostCard({ post }) {
 
       setLiked(response.data.isLiked);
       setLikesCount(response.data.likesCount);
-
     } catch (error) {
       toast.error(
         error.response?.data?.message || "Unable to update like."
       );
     } finally {
       setLiking(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const postUrl = `${window.location.origin}/post/${post.id}`;
+
+    try {
+      await navigator.clipboard.writeText(postUrl);
+      toast.success("Post link copied!");
+    } catch (error) {
+      toast.error("Unable to copy post link.");
     }
   };
 
@@ -71,9 +83,13 @@ function PostCard({ post }) {
           </div>
 
           <div>
-            <h3 className="font-semibold text-gray-900">
+            <Link
+              to={`/profile/${post.authorId || ""}`}
+              onClick={(event) => event.stopPropagation()}
+              className="font-semibold text-gray-900 hover:text-blue-600"
+            >
               {post.author}
-            </h3>
+            </Link>
 
             <p className="text-xs text-gray-500">
               @{post.username} · {post.time}
@@ -92,17 +108,26 @@ function PostCard({ post }) {
 
       {/* Post Content */}
       <div className="mt-4">
-        <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
-          {post.content}
-        </p>
+        <div
+          onClick={() => navigate(`/post/${post.id}`)}
+          className="cursor-pointer"
+        >
+          <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
+            {post.content}
+          </p>
 
-        {post.image && (
-          <img
-            src={post.image}
-            alt="Post"
-            className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
-          />
-        )}
+          {post.image && (
+            <img
+              src={post.image}
+              alt="Post"
+              className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
+            />
+          )}
+
+          <p className="mt-2 text-xs font-medium text-blue-600 hover:underline">
+            View full post
+          </p>
+        </div>
       </div>
 
       {/* Post Statistics */}
@@ -140,6 +165,7 @@ function PostCard({ post }) {
 
         <button
           type="button"
+          onClick={handleShare}
           className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
         >
           <Share2 size={19} />
