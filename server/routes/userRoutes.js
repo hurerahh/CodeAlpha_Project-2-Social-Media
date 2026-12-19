@@ -5,6 +5,7 @@ const router = express.Router();
 const protect = require("../middleware/authMiddleware");
 
 const {
+  getAllUsers,
   getMyProfile,
   getUserProfile,
   updateMyProfile,
@@ -18,5 +19,7 @@ router.put("/me", protect, updateMyProfile);
 
 // Public user profile
 router.get("/:id", getUserProfile);
+
+router.get("/", getAllUsers);
 
 module.exports = router;

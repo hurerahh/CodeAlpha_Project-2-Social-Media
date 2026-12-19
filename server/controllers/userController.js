@@ -3,6 +3,45 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 const Follow = require("../models/Follow");
 
+// @desc    Get all registered users
+// @route   GET /api/users
+// @access  Public
+const getAllUsers = async (req, res) => {
+  try {
+    const users = await User.find()
+      .select("fullName username bio profilePicture createdAt")
+      .sort({ createdAt: -1 });
+
+    const usersWithCounts = await Promise.all(
+      users.map(async (user) => {
+        const [followersCount, followingCount] = await Promise.all([
+          Follow.countDocuments({ following: user._id }),
+          Follow.countDocuments({ follower: user._id }),
+        ]);
+
+        return {
+          ...user.toObject(),
+          followersCount,
+          followingCount,
+        };
+      })
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: usersWithCounts.length,
+      users: usersWithCounts,
+    });
+  } catch (error) {
+    console.error("Get All Users Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error while fetching users",
+    });
+  }
+};
+
 // @desc    Get logged-in user profile
 // @route   GET /api/users/me
 // @access  Private
@@ -159,6 +198,7 @@ const updateMyProfile = async (req, res) => {
 };
 
 module.exports = {
+  getAllUsers,
   getMyProfile,
   getUserProfile,
   updateMyProfile,
