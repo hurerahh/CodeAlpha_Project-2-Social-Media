@@ -24,6 +24,12 @@ export function AuthProvider({ children }) {
     () => !!localStorage.getItem("token")
   );
 
+  // Save updated user information
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser);
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+  };
+
   // Verify saved token with backend
   useEffect(() => {
     const verifyUser = async () => {
@@ -39,8 +45,7 @@ export function AuthProvider({ children }) {
 
         const currentUser = response.data.user || response.data;
 
-        setUser(currentUser);
-        localStorage.setItem("user", JSON.stringify(currentUser));
+        updateUser(currentUser);
       } catch (error) {
         localStorage.removeItem("user");
         localStorage.removeItem("token");
@@ -55,6 +60,7 @@ export function AuthProvider({ children }) {
     verifyUser();
   }, []);
 
+  // Login
   const login = async (email, password) => {
     const response = await api.post("/auth/login", {
       email,
@@ -72,6 +78,7 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
+  // Register
   const register = async (fullName, username, email, password) => {
     const response = await api.post("/auth/register", {
       fullName,
@@ -91,6 +98,7 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
+  // Logout
   const logout = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
@@ -107,6 +115,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUser,
         authLoading,
         isAuthenticated: !!token,
       }}

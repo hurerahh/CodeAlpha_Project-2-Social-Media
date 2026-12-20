@@ -20,7 +20,7 @@ function Profile() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateUser } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -34,7 +34,6 @@ function Profile() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Followers / Following List States
   const [selectedList, setSelectedList] = useState(null);
   const [listUsers, setListUsers] = useState([]);
   const [listLoading, setListLoading] = useState(false);
@@ -68,8 +67,10 @@ function Profile() {
         setFollowersCount(response.data.followersCount || 0);
         setFollowingCount(response.data.followingCount || 0);
 
-        // Check Follow Status
-        if (isAuthenticated && user?._id !== userId) {
+        if (
+          isAuthenticated &&
+          String(user?._id) !== String(userId)
+        ) {
           const followersResponse = await api.get(
             `/users/${userId}/followers`
           );
@@ -78,7 +79,8 @@ function Profile() {
 
           setIsFollowing(
             followers.some(
-              (follower) => follower._id === user._id
+              (follower) =>
+                String(follower._id) === String(user._id)
             )
           );
         } else {
@@ -98,7 +100,7 @@ function Profile() {
     fetchProfile();
   }, [id, isMyProfile, isAuthenticated, user?._id]);
 
-  // Follow / Unfollow User
+  // Follow / Unfollow
   const handleFollowToggle = async () => {
     if (!isAuthenticated) {
       toast.error("Please login to follow users.");
@@ -129,7 +131,7 @@ function Profile() {
     }
   };
 
-  // Fetch Followers or Following
+  // Fetch Followers / Following
   const openUserList = async (type) => {
     try {
       setSelectedList(type);
@@ -143,8 +145,7 @@ function Profile() {
       setListUsers(response.data[type] || []);
     } catch (error) {
       toast.error(
-        error.response?.data?.message ||
-          "Unable to load users."
+        error.response?.data?.message || "Unable to load users."
       );
 
       setSelectedList(null);
@@ -165,12 +166,12 @@ function Profile() {
     setShowEditModal(true);
   };
 
-  // Handle Form Changes
+  // Form Changes
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
+    setFormData((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value,
-    });
+    }));
   };
 
   // Update Profile
@@ -186,13 +187,19 @@ function Profile() {
       setSaving(true);
 
       const response = await api.put("/users/me", {
-        fullName: formData.fullName,
-        username: formData.username,
+        fullName: formData.fullName.trim(),
+        username: formData.username.trim(),
         bio: formData.bio,
-        profilePicture: formData.profilePicture,
+        profilePicture: formData.profilePicture.trim(),
       });
 
-      setProfile(response.data.user);
+      const updatedUser = response.data.user;
+
+      setProfile(updatedUser);
+
+      // Update global AuthContext and Navbar
+      updateUser(updatedUser);
+
       setShowEditModal(false);
 
       toast.success("Profile updated successfully!");
@@ -210,7 +217,7 @@ function Profile() {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
       </div>
     );
   }
@@ -226,67 +233,81 @@ function Profile() {
         <p className="mt-2 text-sm text-gray-500">
           This user profile could not be found.
         </p>
+
+        <button
+          onClick={() => navigate("/")}
+          className="mt-5 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          Go Home
+        </button>
       </div>
     );
   }
 
+  const profileInitial = (
+    profile.fullName || profile.username || "U"
+  ).charAt(0).toUpperCase();
+
   return (
     <div className="mx-auto max-w-4xl">
+
       {/* Profile Header */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="h-40 bg-gradient-to-r from-blue-500 to-indigo-600 sm:h-52" />
 
-        <div className="px-6 pb-6">
-          <div className="-mt-12 flex items-end justify-between">
+        <div className="h-32 bg-gradient-to-r from-blue-500 to-indigo-600 sm:h-48" />
+
+        <div className="px-4 pb-5 sm:px-6 sm:pb-6">
+
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-3 sm:-mt-14">
+
             {profile.profilePicture ? (
               <img
                 src={profile.profilePicture}
                 alt={profile.fullName}
-                className="h-24 w-24 rounded-full border-4 border-white bg-white object-cover"
+                className="h-24 w-24 rounded-full border-4 border-white bg-white object-cover sm:h-28 sm:w-28"
               />
             ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-3xl font-bold text-blue-600">
-                {profile.fullName?.charAt(0).toUpperCase()}
+              <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-3xl font-bold text-blue-600 sm:h-28 sm:w-28">
+                {profileInitial}
               </div>
             )}
 
-            <div>
-              {isMyProfile ? (
-                <button
-                  onClick={openEditModal}
-                  className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-100"
-                >
-                  <Pencil size={16} />
-                  Edit Profile
-                </button>
-              ) : (
-                <button
-                  onClick={handleFollowToggle}
-                  disabled={followLoading}
-                  className={`flex items-center gap-2 rounded-lg px-5 py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                    isFollowing
-                      ? "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
-                      : "bg-blue-600 text-white hover:bg-blue-700"
-                  }`}
-                >
-                  {isFollowing ? (
-                    <UserCheck size={18} />
-                  ) : (
-                    <UserPlus size={18} />
-                  )}
+            {isMyProfile ? (
+              <button
+                onClick={openEditModal}
+                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 sm:px-4"
+              >
+                <Pencil size={16} />
+                Edit Profile
+              </button>
+            ) : (
+              <button
+                onClick={handleFollowToggle}
+                disabled={followLoading}
+                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-60 sm:px-5 ${
+                  isFollowing
+                    ? "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
+              >
+                {isFollowing ? (
+                  <UserCheck size={18} />
+                ) : (
+                  <UserPlus size={18} />
+                )}
 
-                  {followLoading
-                    ? "Please wait..."
-                    : isFollowing
-                    ? "Following"
-                    : "Follow"}
-                </button>
-              )}
-            </div>
+                {followLoading
+                  ? "Please wait..."
+                  : isFollowing
+                  ? "Following"
+                  : "Follow"}
+              </button>
+            )}
           </div>
 
+          {/* User Information */}
           <div className="mt-4">
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="break-words text-2xl font-bold text-gray-900">
               {profile.fullName}
             </h1>
 
@@ -294,7 +315,7 @@ function Profile() {
               @{profile.username}
             </p>
 
-            <p className="mt-3 text-sm text-gray-600">
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm text-gray-600">
               {profile.bio || "No bio added yet."}
             </p>
 
@@ -305,7 +326,8 @@ function Profile() {
           </div>
 
           {/* Statistics */}
-          <div className="mt-6 flex gap-8 border-t border-gray-100 pt-5">
+          <div className="mt-6 flex flex-wrap gap-6 border-t border-gray-100 pt-5 sm:gap-10">
+
             <div>
               <p className="text-xl font-bold text-gray-900">
                 {posts.length}
@@ -321,9 +343,7 @@ function Profile() {
               <p className="text-xl font-bold text-gray-900">
                 {followersCount}
               </p>
-              <p className="text-sm text-gray-500 hover:text-blue-600">
-                Followers
-              </p>
+              <p className="text-sm text-gray-500">Followers</p>
             </button>
 
             <button
@@ -334,19 +354,18 @@ function Profile() {
               <p className="text-xl font-bold text-gray-900">
                 {followingCount}
               </p>
-              <p className="text-sm text-gray-500 hover:text-blue-600">
-                Following
-              </p>
+              <p className="text-sm text-gray-500">Following</p>
             </button>
+
           </div>
         </div>
       </div>
 
       {/* Posts Section */}
       <div className="mt-8">
+
         <div className="mb-5 flex items-center gap-2">
           <Grid3X3 size={20} className="text-blue-600" />
-
           <h2 className="text-xl font-bold text-gray-900">
             Posts
           </h2>
@@ -369,9 +388,10 @@ function Profile() {
             {posts.map((post) => (
               <article
                 key={post._id}
-                className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5"
               >
                 <div className="flex items-center gap-3">
+
                   {profile.profilePicture ? (
                     <img
                       src={profile.profilePicture}
@@ -380,12 +400,12 @@ function Profile() {
                     />
                   ) : (
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
-                      {profile.fullName?.charAt(0).toUpperCase()}
+                      {profileInitial}
                     </div>
                   )}
 
-                  <div>
-                    <h3 className="text-sm font-semibold text-gray-900">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-gray-900">
                       {profile.fullName}
                     </h3>
 
@@ -397,7 +417,7 @@ function Profile() {
                 </div>
 
                 {post.content && (
-                  <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-gray-800">
+                  <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-gray-800">
                     {post.content}
                   </p>
                 )}
@@ -406,7 +426,7 @@ function Profile() {
                   <img
                     src={post.image}
                     alt="Post"
-                    className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
+                    className="mt-4 max-h-[450px] w-full rounded-xl object-contain"
                   />
                 )}
 
@@ -421,13 +441,17 @@ function Profile() {
 
       {/* Followers / Following Modal */}
       {selectedList && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-100 p-5">
-              <h2 className="text-xl font-bold text-gray-900">
-                {selectedList === "followers"
-                  ? "Followers"
-                  : "Following"}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
+          onClick={() => setSelectedList(null)}
+        >
+          <div
+            className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 p-4 sm:p-5">
+              <h2 className="text-lg font-bold text-gray-900">
+                {selectedList === "followers" ? "Followers" : "Following"}
               </h2>
 
               <button
@@ -443,14 +467,11 @@ function Profile() {
             <div className="overflow-y-auto p-4">
               {listLoading ? (
                 <div className="flex justify-center py-10">
-                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
                 </div>
               ) : listUsers.length === 0 ? (
                 <div className="py-10 text-center">
-                  <Users
-                    size={32}
-                    className="mx-auto text-gray-400"
-                  />
+                  <Users size={32} className="mx-auto text-gray-400" />
 
                   <p className="mt-3 text-sm text-gray-500">
                     {selectedList === "followers"
@@ -482,12 +503,11 @@ function Profile() {
                         </div>
                       )}
 
-                      <div>
-                        <p className="font-semibold text-gray-900">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-gray-900">
                           {person.fullName}
                         </p>
-
-                        <p className="text-sm text-gray-500">
+                        <p className="truncate text-sm text-gray-500">
                           @{person.username}
                         </p>
                       </div>
@@ -502,8 +522,14 @@ function Profile() {
 
       {/* Edit Profile Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
+          onClick={() => !saving && setShowEditModal(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-gray-900">
                 Edit Profile
@@ -512,6 +538,7 @@ function Profile() {
               <button
                 type="button"
                 onClick={() => setShowEditModal(false)}
+                disabled={saving}
                 className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
                 aria-label="Close modal"
               >
@@ -520,6 +547,7 @@ function Profile() {
             </div>
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
+
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Full Name
@@ -581,9 +609,20 @@ function Profile() {
                   className="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-500"
                   placeholder="https://example.com/image.jpg"
                 />
+
+                {formData.profilePicture && (
+                  <img
+                    src={formData.profilePicture}
+                    alt="Profile preview"
+                    className="mt-3 h-16 w-16 rounded-full border object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
+                )}
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
@@ -596,16 +635,18 @@ function Profile() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   <Save size={16} />
                   {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
+
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
   Pencil,
   Trash2,
   X,
+  UserRound,
+  LoaderCircle,
 } from "lucide-react";
 
 import CommentSection from "./CommentSection";
@@ -25,7 +27,9 @@ function PostCard({ post, onDelete }) {
 
   const [liked, setLiked] = useState(
     Array.isArray(post.likes) &&
-      post.likes.some((like) => like._id === user?._id)
+      post.likes.some(
+        (like) => String(like._id || like) === String(user?._id)
+      )
   );
 
   const [likesCount, setLikesCount] = useState(
@@ -131,7 +135,6 @@ function PostCard({ post, onDelete }) {
       await api.delete(`/posts/${post.id}`);
 
       toast.success("Post deleted successfully!");
-
       onDelete?.(post.id);
     } catch (error) {
       toast.error(
@@ -144,30 +147,45 @@ function PostCard({ post, onDelete }) {
   };
 
   return (
-    <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <article className="overflow-visible rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md sm:p-5">
 
       {/* Post Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
-            {post.author.charAt(0)}
-          </div>
+      <div className="flex items-center justify-between gap-3">
 
-          <div>
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to={post.authorId ? `/profile/${post.authorId}` : "#"}
+            onClick={(e) => {
+              if (!post.authorId) e.preventDefault();
+            }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 font-bold text-blue-600"
+          >
+            {post.authorPicture ? (
+              <img
+                src={post.authorPicture}
+                alt={post.author}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <UserRound size={22} />
+            )}
+          </Link>
+
+          <div className="min-w-0">
             {post.authorId ? (
               <Link
                 to={`/profile/${post.authorId}`}
-                className="font-semibold text-gray-900 hover:text-blue-600"
+                className="block truncate text-sm font-semibold text-gray-900 transition hover:text-blue-600 sm:text-base"
               >
                 {post.author}
               </Link>
             ) : (
-              <h3 className="font-semibold text-gray-900">
+              <h3 className="truncate text-sm font-semibold text-gray-900 sm:text-base">
                 {post.author}
               </h3>
             )}
 
-            <p className="text-xs text-gray-500">
+            <p className="truncate text-xs text-gray-500">
               @{post.username} · {post.time}
             </p>
           </div>
@@ -175,11 +193,11 @@ function PostCard({ post, onDelete }) {
 
         {/* More Options */}
         {isOwner && (
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setShowMenu((previous) => !previous)}
-              className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+              className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100"
               aria-label="More post options"
             >
               <MoreHorizontal size={22} />
@@ -187,13 +205,16 @@ function PostCard({ post, onDelete }) {
 
             {showMenu && (
               <div className="absolute right-0 top-11 z-20 w-40 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
+
                 <button
                   type="button"
                   onClick={() => {
                     setShowMenu(false);
+                    setContent(post.content || "");
+                    setImage(post.image || "");
                     setShowEditModal(true);
                   }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   <Pencil size={16} />
                   Edit Post
@@ -203,7 +224,7 @@ function PostCard({ post, onDelete }) {
                   type="button"
                   onClick={handleDeletePost}
                   disabled={deleting}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 size={16} />
                   {deleting ? "Deleting..." : "Delete Post"}
@@ -221,7 +242,7 @@ function PostCard({ post, onDelete }) {
           className="cursor-pointer"
         >
           {content && (
-            <p className="whitespace-pre-wrap text-sm leading-7 text-gray-800">
+            <p className="whitespace-pre-wrap break-words text-sm leading-7 text-gray-800">
               {content}
             </p>
           )}
@@ -230,7 +251,8 @@ function PostCard({ post, onDelete }) {
             <img
               src={image}
               alt="Post"
-              className="mt-4 max-h-[450px] w-full rounded-xl object-cover"
+              loading="lazy"
+              className="mt-4 max-h-[500px] w-full rounded-xl bg-gray-50 object-contain"
             />
           )}
 
@@ -241,33 +263,38 @@ function PostCard({ post, onDelete }) {
       </div>
 
       {/* Post Statistics */}
-      <div className="mt-4 flex items-center justify-between border-b border-gray-100 pb-3 text-sm text-gray-500">
+      <div className="mt-4 flex items-center justify-between gap-2 border-b border-gray-100 pb-3 text-xs text-gray-500 sm:text-sm">
         <span>{likesCount} likes</span>
         <span>{commentsCount} comments</span>
       </div>
 
       {/* Post Actions */}
-      <div className="mt-3 flex items-center justify-around gap-2">
+      <div className="mt-3 flex items-center justify-around gap-1 sm:gap-2">
 
         <button
           type="button"
           onClick={handleLike}
           disabled={liking}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition hover:bg-gray-100 disabled:opacity-50 ${
+          className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-medium transition hover:bg-gray-100 disabled:opacity-50 sm:text-sm ${
             liked ? "text-red-500" : "text-gray-600"
           }`}
         >
-          <Heart
-            size={19}
-            fill={liked ? "currentColor" : "none"}
-          />
+          {liking ? (
+            <LoaderCircle size={18} className="animate-spin" />
+          ) : (
+            <Heart
+              size={19}
+              fill={liked ? "currentColor" : "none"}
+            />
+          )}
+
           {liked ? "Liked" : "Like"}
         </button>
 
         <button
           type="button"
           onClick={() => setShowComments((previous) => !previous)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100 sm:text-sm"
         >
           <MessageCircle size={19} />
           Comment
@@ -276,7 +303,7 @@ function PostCard({ post, onDelete }) {
         <button
           type="button"
           onClick={handleShare}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100 sm:text-sm"
         >
           <Share2 size={19} />
           Share
@@ -293,17 +320,19 @@ function PostCard({ post, onDelete }) {
 
       {/* Edit Post Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-4">
+          <div className="my-auto w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl sm:p-6">
+
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-900">
+              <h2 className="text-lg font-bold text-gray-900 sm:text-xl">
                 Edit Post
               </h2>
 
               <button
                 type="button"
                 onClick={() => setShowEditModal(false)}
-                className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+                className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100"
+                aria-label="Close edit modal"
               >
                 <X size={20} />
               </button>
@@ -315,7 +344,7 @@ function PostCard({ post, onDelete }) {
                 onChange={(e) => setContent(e.target.value)}
                 rows="5"
                 placeholder="What's on your mind?"
-                className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
 
               <input
@@ -323,10 +352,10 @@ function PostCard({ post, onDelete }) {
                 value={image}
                 onChange={(e) => setImage(e.target.value)}
                 placeholder="Optional: Paste image URL"
-                className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-blue-500"
               />
 
-              <div className="mt-5 flex justify-end gap-3">
+              <div className="mt-5 flex flex-col-reverse justify-end gap-3 sm:flex-row">
                 <button
                   type="button"
                   onClick={() => {
@@ -334,7 +363,7 @@ function PostCard({ post, onDelete }) {
                     setImage(post.image || "");
                     setShowEditModal(false);
                   }}
-                  className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
                 >
                   Cancel
                 </button>
@@ -342,8 +371,12 @@ function PostCard({ post, onDelete }) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                  {saving && (
+                    <LoaderCircle size={17} className="animate-spin" />
+                  )}
+
                   {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
