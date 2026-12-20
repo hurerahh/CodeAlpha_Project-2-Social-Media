@@ -1,6 +1,6 @@
 
-import { useEffect, useState } from "react";
-import { ImagePlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import PostCard from "../components/posts/PostCard";
 import api from "../services/api";
 import toast from "react-hot-toast";
@@ -13,9 +13,29 @@ function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [content, setContent] = useState("");
-  const [image, setImage] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [posting, setPosting] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
+  const fileInputRef = useRef(null);
+
+  // Create image preview
+  useEffect(() => {
+    if (!selectedImage) {
+      setPreviewUrl("");
+      return;
+    }
+
+    const imageUrl = URL.createObjectURL(selectedImage);
+    setPreviewUrl(imageUrl);
+
+    return () => {
+      URL.revokeObjectURL(imageUrl);
+    };
+  }, [selectedImage]);
+
+  // Fetch all posts
   const fetchPosts = async () => {
     try {
       setLoading(true);
@@ -33,10 +53,41 @@ function Home() {
     }
   };
 
+  // Handle image selection
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size must be less than 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedImage(file);
+  };
+
+  // Remove selected image
+  const handleRemoveImage = () => {
+    setSelectedImage(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Create a new post
   const handleCreatePost = async (e) => {
     e.preventDefault();
 
-    if (!content.trim() && !image.trim()) {
+    if (!content.trim() && !selectedImage) {
       toast.error("Please write something or add an image.");
       return;
     }
@@ -44,26 +95,55 @@ function Home() {
     try {
       setPosting(true);
 
+      let imageUrl = "";
+
+      // Upload image to Cloudinary
+      if (selectedImage) {
+        setUploading(true);
+
+        const formData = new FormData();
+        formData.append("image", selectedImage);
+
+        const uploadResponse = await api.post(
+          "/upload",
+          formData
+        );
+
+        imageUrl = uploadResponse.data.image.url;
+
+        setUploading(false);
+      }
+
+      // Save post with uploaded image URL
       await api.post("/posts", {
-        content,
-        image: image.trim(),
+        content: content.trim(),
+        image: imageUrl,
       });
 
       setContent("");
-      setImage("");
+      setSelectedImage(null);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
       await fetchPosts();
 
       toast.success("Post published successfully!");
     } catch (error) {
+      setUploading(false);
+
       toast.error(
-        error.response?.data?.message || "Unable to publish post."
+        error.response?.data?.message ||
+        "Unable to publish post."
       );
     } finally {
       setPosting(false);
+      setUploading(false);
     }
   };
 
+  // Remove deleted post from feed
   const handleDeletePost = (postId) => {
     setPosts((previousPosts) =>
       previousPosts.filter((post) => post._id !== postId)
@@ -90,6 +170,7 @@ function Home() {
 
       {/* Create Post Card */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-600">
             {user?.fullName?.charAt(0).toUpperCase() || "G"}
@@ -108,6 +189,8 @@ function Home() {
 
         {isAuthenticated ? (
           <form onSubmit={handleCreatePost}>
+
+            {/* Post Content */}
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -116,28 +199,73 @@ function Home() {
               className="mt-5 w-full resize-none rounded-xl bg-gray-50 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
             />
 
+            {/* Image Preview */}
+            {previewUrl && (
+              <div className="relative mt-4 overflow-hidden rounded-xl border border-gray-200">
+                <img
+                  src={previewUrl}
+                  alt="Selected post preview"
+                  className="max-h-96 w-full object-contain bg-gray-50"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-red-600"
+                  title="Remove image"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            )}
+
+            {/* Hidden File Input */}
             <input
-              type="text"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              placeholder="Optional: Paste image URL"
-              className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="hidden"
             />
 
+            {/* Post Actions */}
             <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
-              <span className="flex items-center gap-2 text-sm text-gray-500">
-                <ImagePlus size={19} className="text-green-500" />
-                Add image URL
-              </span>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={posting}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-600 disabled:opacity-50"
+              >
+                <ImagePlus size={20} className="text-green-500" />
+
+                {selectedImage ? "Change Image" : "Add Image"}
+              </button>
 
               <button
                 type="submit"
                 disabled={posting}
                 className="rounded-full bg-blue-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {posting ? "Publishing..." : "Post"}
+                {uploading
+                  ? "Uploading Image..."
+                  : posting
+                    ? "Publishing..."
+                    : "Post"}
               </button>
+
             </div>
+
+            {selectedImage && (
+              <p className="mt-2 text-xs text-gray-500">
+                Selected: {selectedImage.name}
+              </p>
+            )}
+
+            <p className="mt-2 text-xs text-gray-400">
+              Maximum image size: 5 MB
+            </p>
+
           </form>
         ) : (
           <button
@@ -152,6 +280,7 @@ function Home() {
 
       {/* Feed */}
       <div className="mt-8 space-y-5">
+
         <h2 className="text-xl font-bold text-gray-900">
           Recent Posts
         </h2>
@@ -206,6 +335,7 @@ function Home() {
             }}
           />
         ))}
+
       </div>
     </div>
   );
